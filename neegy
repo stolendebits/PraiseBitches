@@ -88,6 +88,13 @@ Hcknhub = {
         ["Enabled"] = false,
         ["CPS"] = 25,
     },
+    Hitbox = {
+        ["Enabled"] = false,
+        ["Part"] = "Head",
+        ["Size"] = 8,
+        ["Show"] = false,
+        ["Method"] = "Box",
+    },
     ESP = {
         ["Enabled"] = false,
         ["Box"] = true,
@@ -130,6 +137,7 @@ local Relock = true
 local FireAccumulator = 0
 local RapidAccumulator = 0
 local LmbHeld = false
+local HitboxState = {}
 
 local Tracer = Drawing.new("Line")
 
@@ -291,6 +299,7 @@ local TargetSection = Rage:section({name = "Target Aim", side = "left", size = 4
 local StrafeSection = Rage:section({name = "Target Strafe", side = "left", size = 170})
 local TriggerSection = Rage:section({name = "Triggerbot", side = "left", size = 130})
 local RapidSection = Rage:section({name = "Rapid Fire", side = "right", size = 100})
+local HitboxSection = Rage:section({name = "Hitbox Expander", side = "right", size = 210})
 local CFrameSection = Rage:section({name = "CFrame", side = "right", size = 100})
 local DrawingSection = Rage:section({name = "Drawings", side = "right", size = 140})
 
@@ -342,6 +351,38 @@ TriggerSection:slider({name = "Range", def = 500, max = 1000, min = 10, rounding
 
 RapidSection:toggle({name = "Enabled", def = false, callback = function(b) Hcknhub.Rapid.Enabled = b; RapidAccumulator = 0 end})
 RapidSection:slider({name = "CPS", def = 25, max = 300, min = 1, rounding = true, callback = function(v) Hcknhub.Rapid.CPS = v end})
+
+-- hitbox expander
+HitboxSection:toggle({name = "Enabled", def = false, callback = function(b)
+    Hcknhub.Hitbox.Enabled = b
+    if b then
+        RefreshHitboxes()
+    else
+        ClearHitboxes()
+    end
+end})
+HitboxSection:dropdown({name = "Part", def = "Head", max = 14, options = {
+    "Head", "HumanoidRootPart", "UpperTorso", "LowerTorso",
+    "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm",
+    "LeftHand", "RightHand", "LeftUpperLeg", "RightUpperLeg",
+    "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot",
+}, callback = function(p)
+    Hcknhub.Hitbox.Part = p
+    RefreshHitboxes()
+end})
+HitboxSection:dropdown({name = "Method", def = "Box", max = 2, options = {"Box", "Resize"}, callback = function(m)
+    Hcknhub.Hitbox.Method = m
+    ClearHitboxes()
+    RefreshHitboxes()
+end})
+HitboxSection:slider({name = "Size", def = 8, max = 50, min = 1, rounding = true, callback = function(v)
+    Hcknhub.Hitbox.Size = v
+    RefreshHitboxes()
+end})
+HitboxSection:toggle({name = "Show", def = false, callback = function(b)
+    Hcknhub.Hitbox.Show = b
+    RefreshHitboxes()
+end})
 
 -- Silent
 Silentaim:toggle({name = "Enabled", def = false, callback = function(b) Hcknhub.Silent.Enabled = b end})
@@ -681,6 +722,122 @@ task.spawn(function()
     LocalPlayer.CharacterAdded:Connect(hookChar)
 end)
 
+-- ============================================================
+-- HITBOX EXPANDER
+-- Box = anchored duplicate-name part (never touches the assembly)
+-- Resize = scales the real part (may stutter, registers reliably)
+-- ============================================================
+
+local HitboxSize = Vector3.new(8, 8, 8)
+
+function Hitbox_Remove(Char)
+    local State = HitboxState[Char]
+    if not State then return end
+    if State.Box then pcall(function() State.Box:Destroy() end) end
+    if State.Part and State.Part.Parent then
+        pcall(function() State.Part.Size = State.OriginalSize end)
+        pcall(function() State.Part.CanCollide = State.OriginalCollide end)
+    end
+    HitboxState[Char] = nil
+end
+
+function ClearHitboxes()
+    for Char in next, HitboxState do Hitbox_Remove(Char) end
+end
+
+function ApplyHitbox(Player)
+    if not Hcknhub.Hitbox.Enabled then return end
+
+    local Char = Player.Character
+    local Part = Char and Char:FindFirstChild(Hcknhub.Hitbox.Part)
+    if not Part or not Part:IsA("BasePart") then return end
+
+    local S = math.clamp(Hcknhub.Hitbox.Size, 1, 50)
+    HitboxSize = Vector3.new(S, S, S)
+
+    local State = HitboxState[Char]
+    if not State or State.Part ~= Part or not Part.Parent then
+        if State then Hitbox_Remove(Char) end
+        State = { Part = Part, OriginalSize = Part.Size, OriginalCollide = Part.CanCollide }
+        HitboxState[Char] = State
+    end
+
+    if Hcknhub.Hitbox.Method == "Resize" then
+        if State.Box then
+            pcall(function() State.Box:Destroy() end)
+            State.Box = nil
+        end
+        if Part.CanCollide then pcall(function() Part.CanCollide = false end) end
+        if Part.Size ~= HitboxSize then pcall(function() Part.Size = HitboxSize end) end
+        return
+    end
+
+    -- Box method: put the real part back, then drive an anchored duplicate
+    if Part.Size ~= State.OriginalSize then pcall(function() Part.Size = State.OriginalSize end) end
+    if Part.CanCollide ~= State.OriginalCollide then pcall(function() Part.CanCollide = State.OriginalCollide end) end
+
+    local Box = State.Box
+    if not Box or not Box.Parent then
+        Box = Instance.new("Part")
+        Box.Name = Part.Name -- duplicate name: server lookups still resolve a real part
+        Box:SetAttribute("Hcknhub", true)
+        Box.Anchored = true
+        Box.CanCollide = false
+        Box.CanTouch = false
+        Box.CanQuery = true
+        Box.CastShadow = false
+        Box.Massless = true
+        Box.Material = Enum.Material.ForceField
+        Box.Color = Color3.fromRGB(175,252,149)
+        Box.CFrame = Part.CFrame
+        Box.Size = HitboxSize
+        Box.Transparency = Hcknhub.Hitbox.Show and 0.5 or 1
+        Box.Parent = Char
+        State.Box = Box
+    end
+
+    Box.Size = HitboxSize
+    Box.Transparency = Hcknhub.Hitbox.Show and 0.5 or 1
+end
+
+function RefreshHitboxes()
+    if not Hcknhub.Hitbox.Enabled then return end
+    for _, Plr in next, Players:GetPlayers() do
+        if Plr ~= LocalPlayer then ApplyHitbox(Plr) end
+    end
+end
+
+-- box follows its part every frame
+RunService.RenderStepped:Connect(function()
+    if not Hcknhub.Hitbox.Enabled then return end
+    for Char, State in next, HitboxState do
+        local Box = State.Box
+        if Box and Box.Parent and State.Part and State.Part.Parent then
+            Box.CFrame = State.Part.CFrame
+            if Box.Size ~= HitboxSize then Box.Size = HitboxSize end
+        end
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.35) do
+        if Hcknhub.Hitbox.Enabled then
+            pcall(RefreshHitboxes)
+            for Char, State in next, HitboxState do
+                if not Char.Parent or not State.Part or not State.Part.Parent then
+                    Hitbox_Remove(Char)
+                end
+            end
+        elseif next(HitboxState) then
+            ClearHitboxes()
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(Plr)
+    if Plr.Character then Hitbox_Remove(Plr.Character) end
+end)
+
 local function ChanceOfHitting(Number)
     Number = math.floor(Number)
     local Chance = math.floor(Random.new():NextNumber(0, 1) * 100) / 100
@@ -690,7 +847,7 @@ end
 local function ClosestPartToCursor(Target)
     local closestPart, shortestDistance = nil, 9e9
     for _, v in next, Target:GetChildren() do
-        if v:IsA("Part") or v:IsA("MeshPart") then
+        if (v:IsA("Part") or v:IsA("MeshPart")) and not v:GetAttribute("Hcknhub") then
             local W = Workspace.CurrentCamera:WorldToScreenPoint(v.Position)
             local D = (Vector2.new(W.X, W.Y) - FOVCenter()).Magnitude
             if D < shortestDistance then shortestDistance, closestPart = D, v end
@@ -1096,9 +1253,9 @@ if type(getrawmetatable) == "function" and type(newcclosure) == "function" then
             else
                 args[3] = hojixvChosenPlayer.Character[Hcknhub.Target.Part].Position + hojixvChosenPlayer.Character[Hcknhub.Target.Part].Velocity * Hcknhub.Target.Prediction
             end
-            return oldNamecall(unpack(args))
+            return oldnamecall(unpack(args))
         end
-        return oldNamecall(...)
+        return oldnamecall(...)
     end)
 else
     warn("[Hcknhub] getrawmetatable/newcclosure missing — target aim hook skipped")
@@ -1247,7 +1404,8 @@ local function GetBoundingBox(Character, Cam)
     local MinX, MinY, MaxX, MaxY = math.huge, math.huge, -math.huge, -math.huge
     local Found = false
     for _, Part in next, Character:GetDescendants() do
-        if Part:IsA("BasePart") and Part.Transparency < 1 and not (Part.Parent and Part.Parent:IsA("Accessory")) then
+        if Part:IsA("BasePart") and Part.Transparency < 1 and not Part:GetAttribute("Hcknhub")
+            and not (Part.Parent and Part.Parent:IsA("Accessory")) then
             local Pos, On = Cam:WorldToViewportPoint(Part.Position)
             if On and Pos.Z > 0 then
                 Found = true
