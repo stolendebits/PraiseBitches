@@ -1,0 +1,1343 @@
+Hcknhub = {
+    Silent = {
+        ["Enabled"] = false,
+        ["Prediction"] = 0.138,
+        ["Part"] = "HumanoidRootPart",
+        ["UseAirPart"] = false,
+        ["AirPart"] = "Head",
+        ["UseClosestPart"] = false,
+        ["Hitchance"] = 100,
+        ["AntiGroundShots"] = false,
+        ["AntiGroundValue"] = 5,
+        ["AntiGroundActivation"] = -15,
+        ["Resolver"] = false,
+        ["ResolverTune"] = 0.13,
+        ["KoCheck"] = false,
+        ["GrabbedCheck"] = false,
+        ["SilentSwitch"] = false,
+        ["Keybind"] = "p",
+        FieldOfView = {
+            ["Visible"] = false,
+            ["Filled"] = false,
+            ["Color"] = Color3.fromRGB(255,255,255),
+            ["Transparency"] = 1,
+            ["Radius"] = 30,
+        },
+    },
+    Cam = {
+        ["Enabled"] = false,
+        ["Prediction"] = 0.13,
+        ["Part"] = "Head",
+        ["Keybind"] = "c",
+        ["UseShake"] = false,
+        ["ShakeMultiplyer"] = 1,
+        ["ShakeValue"] = 40,
+        ["UseSmoothing"] = false,
+        ["SmoothingAmount"] = 0.02,
+        ["EasingStyle"] = Enum.EasingStyle.Linear,
+        ["EasingDirection"] = Enum.EasingDirection.In,
+        ["Resolver"] = false,
+        ["ResolverTune"] = 0.13,
+        ["UseCircleRadius"] = true,
+        ["UnlockOnTargetDeath"] = false,
+        ["UnlockOnOwnDeath"] = false,
+        ["SelectedName"] = "Auto",
+        FieldOfView = {
+            ["Visible"] = false,
+            ["Filled"] = false,
+            ["Color"] = Color3.fromRGB(255,255,144),
+            ["Transparency"] = 1,
+            ["Radius"] = 30,
+        },
+    },
+    Both = {
+        ["Notifications"] = false,
+        ["Duration"] = 3,
+        ["VisibleCheck"] = false,
+        ["FriendCheck"] = false,
+        ["CrewCheck"] = false,
+        ["TeamCheck"] = false,
+    },
+    Target = {
+        ["Enabled"] = false,
+        ["Keybind"] = "c",
+        ["Prediction"] = 0.138,
+        ["Part"] = "HumanoidRootPart",
+        ["Spectate"] = false,
+        ["LookAt"] = false,
+        ["Resolver"] = false,
+        ["ResolverTune"] = 0.138,
+        ["TargetStrafe"] = false,
+        ["StrafeRadius"] = 10,
+        ["StrafeSpeed"] = 10,
+        ["StrafeHeight"] = 4,
+        ["Notify"] = false,
+        Drawings = {
+            ["Tracer"] = false,
+            ["Color"] = Color3.fromRGB(255,255,255),
+            ["Thickness"] = 1,
+            ["Transparency"] = 1,
+        },
+    },
+    Trigger = {
+        ["Enabled"] = false,
+        ["CPS"] = 20,
+        ["Range"] = 500,
+    },
+    Rapid = {
+        ["Enabled"] = false,
+        ["CPS"] = 25,
+    },
+    ESP = {
+        ["Enabled"] = false,
+        ["Box"] = true,
+        ["Name"] = true,
+        ["Skeleton"] = true,
+        ["MaxDistance"] = 500,
+        ["Thickness"] = 1,
+        ["Transparency"] = 1,
+        ["TextSize"] = 14,
+        ["Color"] = Color3.fromRGB(255,255,255),
+        ["SelectedName"] = "All",
+    },
+    Movement = {
+        ["Enabled"] = false,
+        ["Speed"] = 60,
+        ["Keybind"] = "LeftControl",
+        ["UseKeybind"] = true,
+        ["BindMode"] = false,
+        ["Mode"] = "Humanoid",
+    },
+}
+
+local Players    = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace  = game:GetService("Workspace")
+local UIS        = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Mouse      = LocalPlayer:GetMouse()
+local unpack     = table.unpack or unpack
+
+local hojixvChosenPlayer, hojixvz, MrChosenOne
+local angle = 0
+local cframespeedtoggle = false
+local speedvalue = 2
+local TargetKeybind = false
+local CamKeybind = false
+local WalkSpeedActive = false
+local OriginalWalkSpeed = 16
+local Relock = true
+local FireAccumulator = 0
+local RapidAccumulator = 0
+local LmbHeld = false
+
+local Tracer = Drawing.new("Line")
+
+local hojixv = Drawing.new("Circle")
+hojixv.Color, hojixv.Thickness, hojixv.NumSides = Hcknhub.Silent.FieldOfView.Color, 1, 9e9
+hojixv.Radius = Hcknhub.Silent.FieldOfView.Radius * 3
+hojixv.Transparency, hojixv.Visible, hojixv.Filled =
+    Hcknhub.Silent.FieldOfView.Transparency, Hcknhub.Silent.FieldOfView.Visible, Hcknhub.Silent.FieldOfView.Filled
+
+local CamCircleFOV = Drawing.new("Circle")
+CamCircleFOV.Color, CamCircleFOV.Thickness, CamCircleFOV.NumSides = Hcknhub.Cam.FieldOfView.Color, 1, 9e9
+CamCircleFOV.Radius = Hcknhub.Cam.FieldOfView.Radius * 3
+CamCircleFOV.Transparency, CamCircleFOV.Visible, CamCircleFOV.Filled =
+    Hcknhub.Cam.FieldOfView.Transparency, Hcknhub.Cam.FieldOfView.Visible, Hcknhub.Cam.FieldOfView.Filled
+
+local function FOVCenter()
+    return Vector2.new(Mouse.X, Mouse.Y + 35)
+end
+
+RunService.Heartbeat:Connect(function()
+    hojixv.Position = FOVCenter()
+    CamCircleFOV.Position = FOVCenter()
+end)
+
+-- movement helpers (declared before UI so callbacks can capture them)
+local function getHum()
+    local char = LocalPlayer.Character
+    return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function getRoot()
+    local char = LocalPlayer.Character
+    return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+local function isMoveActive()
+    return Hcknhub.Movement.Enabled and (WalkSpeedActive or not Hcknhub.Movement.UseKeybind)
+end
+
+local function restoreWalk()
+    local hum = getHum()
+    if hum then pcall(function() hum.WalkSpeed = OriginalWalkSpeed end) end
+end
+
+local function applyMovement(Delta)
+    if not isMoveActive() then return end
+    local hum = getHum()
+    if not hum then return end
+    if Hcknhub.Movement.Mode == "CFrame" then
+        local root = getRoot()
+        if root then
+            if hum.WalkSpeed ~= 0 then hum.WalkSpeed = 0 end
+            local Dir = hum.MoveDirection
+            if Dir.Magnitude > 0 then
+                root.CFrame = root.CFrame + Dir * (Hcknhub.Movement.Speed * Delta)
+            end
+        end
+    else
+        if hum.WalkSpeed ~= Hcknhub.Movement.Speed then
+            hum.WalkSpeed = Hcknhub.Movement.Speed
+        end
+    end
+end
+
+local function FetchSource(Url)
+    for _ = 1, 3 do
+        local Ok, Source = pcall(game.HttpGet, game, Url)
+        if Ok and type(Source) == "string" and #Source > 1000 then return Source end
+        task.wait(0.5)
+    end
+end
+
+local function RunModule(Url, Label)
+    local Source = FetchSource(Url)
+    if not Source then return nil, Label .. ": fetch failed" end
+    Source = Source .. "\n-- " .. tostring(math.random(100000, 999999))
+    local Compiled, CompileErr = loadstring(Source, Label .. "_" .. tostring(math.random(100000, 999999)))
+    if not Compiled then return nil, Label .. ": compile failed: " .. tostring(CompileErr) end
+    local Ok, Result = pcall(Compiled)
+    if not Ok then return nil, Label .. ": run failed: " .. tostring(Result) end
+    return Result
+end
+
+if _G.Hcknhub_Window then
+    pcall(function()
+        if _G.Hcknhub_Window.screen then _G.Hcknhub_Window.screen:Destroy() end
+    end)
+    _G.Hcknhub_Window = nil
+end
+
+local libary, LibErr = RunModule("https://raw.githubusercontent.com/imagoodpersond/puppyware/main/lib", "puppyware")
+if not libary then
+    warn("[Hcknhub] " .. tostring(LibErr))
+    return
+end
+RunModule("https://raw.githubusercontent.com/imagoodpersond/puppyware/main/notify", "puppyware_notify")
+
+makefolder("Example")
+
+local Window
+do
+    local Success, Err = pcall(function()
+        Window = libary:new({
+            name = "Hcknhub", Name = "Hcknhub", UiName = "Hcknhub", Uiname = "Hcknhub", uiName = "Hcknhub",
+            font = "RobotoMono", Font = "RobotoMono",
+            textsize = 13, TextSize = 13, textSize = 13,
+            accent = Color3.fromRGB(175,252,149), Accent = Color3.fromRGB(175,252,149),
+            color = Color3.fromRGB(175,252,149), Color = Color3.fromRGB(175,252,149),
+            MainColor = Color3.fromRGB(175,252,149),
+        })
+    end)
+    if not Success then
+        warn("[Hcknhub] full window props failed: " .. tostring(Err))
+        Success, Err = pcall(function()
+            Window = libary:new({name = "Hcknhub", font = "RobotoMono", textsize = 13})
+        end)
+    end
+    if not Success then
+        warn("[Hcknhub] minimal window props failed: " .. tostring(Err))
+        Window = libary:new({})
+    end
+end
+_G.Hcknhub_Window = Window
+
+do
+    local Gui = Window and Window.screen
+    if Gui then
+        local Target
+        pcall(function() if gethui then Target = gethui() end end)
+        Target = Target or game:GetService("CoreGui")
+        pcall(function() Gui.Parent = Target end)
+        if Gui.Parent == nil then
+            pcall(function() Gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end)
+        end
+        Gui.Enabled = true
+        Gui.DisplayOrder = 9999
+        Gui.ResetOnSpawn = false
+        if Window.outline then
+            Window.outline.Visible = true
+            Window.outline.Position = UDim2.new(0.5, 0, 0.5, 0)
+        end
+    else
+        warn("[Hcknhub] window/screen nil — library failed to construct")
+    end
+end
+
+-- ============================================================
+-- UI FIRST
+-- ============================================================
+
+local Legit  = Window:page({name = "Legit"})
+local Silentaim = Legit:section({name = "Bullet Redirection", side = "left", size = 460})
+local Camlock   = Legit:section({name = "Aim Assist",        side = "right", size = 470})
+local CamPlayer = Legit:section({name = "Aim Player",        side = "right", size = 120})
+local Both      = Legit:section({name = "Both",              side = "left",  size = 170})
+
+local Rage = Window:page({name = "Rage"})
+local TargetSection = Rage:section({name = "Target Aim", side = "left", size = 400})
+local StrafeSection = Rage:section({name = "Target Strafe", side = "left", size = 170})
+local TriggerSection = Rage:section({name = "Triggerbot", side = "left", size = 130})
+local RapidSection = Rage:section({name = "Rapid Fire", side = "right", size = 100})
+local CFrameSection = Rage:section({name = "CFrame", side = "right", size = 100})
+local DrawingSection = Rage:section({name = "Drawings", side = "right", size = 140})
+
+local ESPPage = Window:page({name = "ESP"})
+local ESPMain, ESPVisuals, ESPSelect
+if ESPPage then
+    ESPMain    = ESPPage:section({name = "ESP",      side = "left",  size = 280})
+    ESPVisuals = ESPPage:section({name = "Visuals",  side = "right", size = 260})
+    ESPSelect  = ESPPage:section({name = "Player",   side = "right", size = 120})
+end
+
+local MovePage = Window:page({name = "Movement"})
+local MoveSection, MoveKeySection
+if MovePage then
+    MoveSection    = MovePage:section({name = "WalkSpeed", side = "left",  size = 220})
+    MoveKeySection = MovePage:section({name = "Keybind",   side = "right", size = 180})
+end
+
+local Settings = Window:page({name = "Settings"})
+local ConfigSection = Settings:section({name = "Config", side = "right", size = 250})
+ConfigSection:configloader({folder = "Example"})
+
+-- Rage / drawings
+DrawingSection:toggle({name = "Tracer", def = false, callback = function(b) Hcknhub.Target.Drawings.Tracer = b end})
+DrawingSection:slider({name = "Thickness", def = 1, max = 10, min = 1, rounding = false, callback = function(v) Hcknhub.Target.Drawings.Thickness = v end})
+DrawingSection:slider({name = "Transparency", def = 1, max = 1, min = 0.1, rounding = false, callback = function(v) Hcknhub.Target.Drawings.Transparency = v end})
+
+CFrameSection:toggle({name = "Enabled", def = false, callback = function(b) cframespeedtoggle = b end})
+CFrameSection:slider({name = "Speed", def = 2, max = 10, min = 1, rounding = false, callback = function(v) speedvalue = v end})
+
+TargetSection:toggle({name = "Enabled", def = false, callback = function(b) Hcknhub.Target.Enabled = b end})
+TargetSection:dropdown({name = "Key", def = "c", max = 7, options = {"c","q","x","z","t","v","g","y"}, callback = function(k) Hcknhub.Target.Keybind = k end})
+TargetSection:dropdown({name = "Part", def = "HumanoidRootPart", max = 7, options = {"Head","HumanoidRootPart","UpperTorso","LowerTorso","LeftHand","RightHand","LeftFoot","RightFoot"}, callback = function(p) Hcknhub.Target.Part = p end})
+TargetSection:toggle({name = "Spectate", def = false, callback = function(b) Hcknhub.Target.Spectate = b end})
+TargetSection:toggle({name = "Look At", def = false, callback = function(b) Hcknhub.Target.LookAt = b end})
+TargetSection:toggle({name = "Resolver", def = false, callback = function(b) Hcknhub.Target.Resolver = b end})
+TargetSection:toggle({name = "Notifications", def = false, callback = function(b) Hcknhub.Target.Notify = b end})
+TargetSection:slider({name = "Prediction", def = 0.138, max = 0.4, min = 0.01, rounding = false, callback = function(v) Hcknhub.Target.Prediction = v end})
+TargetSection:slider({name = "Resolver Tune", def = 0.138, max = 0.4, min = 0.01, rounding = false, callback = function(v) Hcknhub.Target.ResolverTune = v end})
+
+StrafeSection:toggle({name = "Target Strafe", def = false, callback = function(b) Hcknhub.Target.TargetStrafe = b end})
+StrafeSection:slider({name = "Radius", def = 10, max = 20, min = 1, rounding = false, callback = function(v) Hcknhub.Target.StrafeRadius = v end})
+StrafeSection:slider({name = "Speed", def = 10, max = 100, min = 1, rounding = false, callback = function(v) Hcknhub.Target.StrafeSpeed = v end})
+StrafeSection:slider({name = "Height", def = 4, max = 20, min = 0, rounding = false, callback = function(v) Hcknhub.Target.StrafeHeight = v end})
+
+TriggerSection:toggle({name = "Enabled", def = false, callback = function(b) Hcknhub.Trigger.Enabled = b; FireAccumulator = 0 end})
+TriggerSection:slider({name = "CPS", def = 20, max = 100, min = 1, rounding = true, callback = function(v) Hcknhub.Trigger.CPS = v end})
+TriggerSection:slider({name = "Range", def = 500, max = 1000, min = 10, rounding = true, callback = function(v) Hcknhub.Trigger.Range = v end})
+
+RapidSection:toggle({name = "Enabled", def = false, callback = function(b) Hcknhub.Rapid.Enabled = b; RapidAccumulator = 0 end})
+RapidSection:slider({name = "CPS", def = 25, max = 300, min = 1, rounding = true, callback = function(v) Hcknhub.Rapid.CPS = v end})
+
+-- Silent
+Silentaim:toggle({name = "Enabled", def = false, callback = function(b) Hcknhub.Silent.Enabled = b end})
+Silentaim:toggle({name = "Show FOV", def = false, callback = function(b) hojixv.Visible = b end})
+Silentaim:toggle({name = "Resolver", def = false, callback = function(b) Hcknhub.Silent.Resolver = b end})
+Silentaim:toggle({name = "Use Closest Part", def = false, callback = function(b) Hcknhub.Silent.UseClosestPart = b end})
+Silentaim:toggle({name = "Anti Ground Shots", def = false, callback = function(b) Hcknhub.Silent.AntiGroundShots = b end})
+Silentaim:toggle({name = "Use Air Part", def = false, callback = function(b) Hcknhub.Silent.UseAirPart = b end})
+Silentaim:toggle({name = "KO Check", def = false, callback = function(b) Hcknhub.Silent.KoCheck = b end})
+Silentaim:toggle({name = "Grabbed Check", def = false, callback = function(b) Hcknhub.Silent.GrabbedCheck = b end})
+Silentaim:slider({name = "Prediction", def = 0.138, max = 0.4, min = 0.01, rounding = false, callback = function(v) Hcknhub.Silent.Prediction = v end})
+Silentaim:slider({name = "Radius", def = 20, max = 250, min = 1, rounding = true, callback = function(v) hojixv.Radius = v * 3 end})
+Silentaim:slider({name = "HitChance", def = 100, max = 100, min = 1, rounding = true, callback = function(v) Hcknhub.Silent.Hitchance = v end})
+Silentaim:slider({name = "AntiGround Shots Value", def = 5, max = 10, min = 1, rounding = true, callback = function(v) Hcknhub.Silent.AntiGroundValue = v end})
+Silentaim:slider({name = "Resolver Tuning", def = 0.13, max = 0.4, min = 0.1, rounding = false, callback = function(v) Hcknhub.Silent.ResolverTune = v end})
+Silentaim:dropdown({name = "Part", def = "HumanoidRootPart", max = 7, options = {"Head","HumanoidRootPart","UpperTorso","LowerTorso","LeftHand","RightHand","LeftFoot","RightFoot"}, callback = function(p) Hcknhub.Silent.Part = p end})
+Silentaim:dropdown({name = "Air Part", def = "Head", max = 7, options = {"Head","HumanoidRootPart","UpperTorso","LowerTorso","LeftHand","RightHand","LeftFoot","RightFoot"}, callback = function(p) Hcknhub.Silent.AirPart = p end})
+
+-- Cam
+Camlock:toggle({name = "Enabled", def = false, callback = function(b) Hcknhub.Cam.Enabled = b end})
+Camlock:slider({name = "FOV", def = 30, max = 150, min = 1, rounding = true, callback = function(v)
+    Hcknhub.Cam.FieldOfView.Radius = v
+    CamCircleFOV.Radius = v * 3
+end})
+Camlock:toggle({name = "Show FOV", def = false, callback = function(b) CamCircleFOV.Visible = b end})
+Camlock:toggle({name = "FOV Limit", def = true, callback = function(b) Hcknhub.Cam.UseCircleRadius = b end})
+Camlock:toggle({name = "Smoothing", def = false, callback = function(b) Hcknhub.Cam.UseSmoothing = b end})
+Camlock:toggle({name = "Add Shake", def = false, callback = function(b) Hcknhub.Cam.UseShake = b end})
+Camlock:toggle({name = "Resolver", def = false, callback = function(b) Hcknhub.Cam.Resolver = b end})
+Camlock:toggle({name = "Unlock On Target Death", def = false, callback = function(b) Hcknhub.Cam.UnlockOnTargetDeath = b end})
+Camlock:toggle({name = "Unlock On My Death", def = false, callback = function(b) Hcknhub.Cam.UnlockOnOwnDeath = b end})
+Camlock:slider({name = "Prediction", def = 0.13, max = 0.4, min = 0.01, rounding = false, callback = function(v) Hcknhub.Cam.Prediction = v end})
+Camlock:slider({name = "Smoothing Amount", def = 0.02, max = 1, min = 0.001, rounding = false, callback = function(v) Hcknhub.Cam.SmoothingAmount = v end})
+Camlock:slider({name = "Shake Value", def = 40, max = 100, min = 1, rounding = false, callback = function(v) Hcknhub.Cam.ShakeValue = v end})
+Camlock:slider({name = "Shake Multiplyer", def = 1, max = 10, min = 1, rounding = false, callback = function(v) Hcknhub.Cam.ShakeMultiplyer = v end})
+Camlock:slider({name = "Resolver Tune", def = 0.13, max = 0.4, min = 0.1, rounding = false, callback = function(v) Hcknhub.Cam.ResolverTune = v end})
+Camlock:dropdown({name = "Part", def = "Head", max = 7, options = {"Head","HumanoidRootPart","UpperTorso","LowerTorso","LeftHand","RightHand","LeftFoot","RightFoot"}, callback = function(p) Hcknhub.Cam.Part = p end})
+Camlock:dropdown({name = "Key", def = "c", max = 7, options = {"c","q","x","z","t","v","g","y"}, callback = function(k) Hcknhub.Cam.Keybind = k end})
+
+-- aim assist player selection
+local CamSelectDropdown
+local CamLastSig = ""
+
+local function CurrentCamOptions()
+    local Options = {"Auto"}
+    for _, Plr in next, Players:GetPlayers() do
+        if Plr ~= LocalPlayer then table.insert(Options, Plr.Name) end
+    end
+    return Options
+end
+
+local function FindPlayerByName(Name)
+    if not Name or Name == "Auto" then return nil end
+    return Players:FindFirstChild(Name)
+end
+
+local function RebuildCamSelect()
+    if not CamPlayer then return end
+    if CamSelectDropdown and CamSelectDropdown.title and CamSelectDropdown.title.Parent then
+        pcall(function() CamSelectDropdown.title.Parent:Destroy() end)
+    end
+    CamSelectDropdown = CamPlayer:dropdown({
+        name = "Lock To",
+        def = Hcknhub.Cam.SelectedName or "Auto",
+        max = 10,
+        options = CurrentCamOptions(),
+        callback = function(Name)
+            Hcknhub.Cam.SelectedName = Name
+            if Name ~= "Auto" and CamKeybind then
+                local Plr = FindPlayerByName(Name)
+                if Plr and Plr.Character and Plr.Character:FindFirstChild(Hcknhub.Cam.Part) then
+                    MrChosenOne = Plr
+                end
+            end
+        end,
+    })
+end
+
+RebuildCamSelect()
+CamLastSig = table.concat(CurrentCamOptions(), "\n")
+
+task.spawn(function()
+    while task.wait(1.5) do
+        if CamPlayer then
+            local Options = CurrentCamOptions()
+            local Sig = table.concat(Options, "\n")
+            if Sig ~= CamLastSig then
+                CamLastSig = Sig
+                RebuildCamSelect()
+            end
+            local Chosen = Hcknhub.Cam.SelectedName
+            if Chosen and Chosen ~= "Auto" and not Players:FindFirstChild(Chosen) then
+                Hcknhub.Cam.SelectedName = "Auto"
+            end
+        end
+    end
+end)
+
+-- Both
+Both:toggle({name = "Visible Check", def = false, callback = function(b) Hcknhub.Both.VisibleCheck = b end})
+Both:toggle({name = "Friend Check", def = false, callback = function(b) Hcknhub.Both.FriendCheck = b end})
+Both:toggle({name = "Crew Check", def = false, callback = function(b) Hcknhub.Both.CrewCheck = b end})
+Both:toggle({name = "Team Check", def = false, callback = function(b) Hcknhub.Both.TeamCheck = b end})
+
+-- ESP UI
+local ESPColors = {
+    White = Color3.fromRGB(255,255,255), Green = Color3.fromRGB(0,255,100),
+    Red = Color3.fromRGB(255,60,60), Yellow = Color3.fromRGB(255,230,0),
+    Cyan = Color3.fromRGB(0,220,255), Magenta = Color3.fromRGB(255,0,220),
+    Orange = Color3.fromRGB(255,140,0),
+}
+
+local ESPObjects = {}
+
+local function ApplyESPStyle(Obj)
+    local Color, Thickness, Transparency = Hcknhub.ESP.Color, Hcknhub.ESP.Thickness, Hcknhub.ESP.Transparency
+    Obj.Box.Color, Obj.Box.Thickness, Obj.Box.Transparency = Color, Thickness, Transparency
+    Obj.Name.Color, Obj.Name.Transparency, Obj.Name.Size = Color, Transparency, Hcknhub.ESP.TextSize
+    for _, Line in next, Obj.Skeleton do
+        Line.Color, Line.Thickness, Line.Transparency = Color, Thickness, Transparency
+    end
+end
+
+local function UpdateESPColors()
+    for _, Obj in next, ESPObjects do ApplyESPStyle(Obj) end
+end
+
+if ESPMain then
+    ESPMain:toggle({name = "Enabled", def = false, callback = function(b) Hcknhub.ESP.Enabled = b end})
+    ESPMain:toggle({name = "Box", def = true, callback = function(b) Hcknhub.ESP.Box = b end})
+    ESPMain:toggle({name = "Name", def = true, callback = function(b) Hcknhub.ESP.Name = b end})
+    ESPMain:toggle({name = "Skeleton", def = true, callback = function(b) Hcknhub.ESP.Skeleton = b end})
+    ESPMain:slider({name = "Max Distance", def = 500, max = 2000, min = 50, rounding = true, callback = function(v) Hcknhub.ESP.MaxDistance = v end})
+    ESPMain:dropdown({name = "Color", def = "White", max = 7, options = {"White","Green","Red","Yellow","Cyan","Magenta","Orange"}, callback = function(c)
+        Hcknhub.ESP.Color = ESPColors[c] or Color3.fromRGB(255,255,255)
+        UpdateESPColors()
+    end})
+    ESPVisuals:slider({name = "Box Thickness", def = 1, max = 5, min = 1, rounding = false, callback = function(v) Hcknhub.ESP.Thickness = v; UpdateESPColors() end})
+    ESPVisuals:slider({name = "Transparency", def = 1, max = 1, min = 0.1, rounding = false, callback = function(v) Hcknhub.ESP.Transparency = v; UpdateESPColors() end})
+    ESPVisuals:slider({name = "Text Size", def = 14, max = 24, min = 10, rounding = true, callback = function(v) Hcknhub.ESP.TextSize = v; UpdateESPColors() end})
+end
+
+-- ESP single player selection
+local ESPSelectDropdown
+local ESPLastSig = ""
+
+local function CurrentESPOptions()
+    local Options = {"All"}
+    for _, Plr in next, Players:GetPlayers() do
+        if Plr ~= LocalPlayer then table.insert(Options, Plr.Name) end
+    end
+    return Options
+end
+
+local function ClearESPExcept(Name)
+    for Plr, Obj in next, ESPObjects do
+        if Name ~= "All" and Plr.Name ~= Name then
+            Obj.Box.Visible = false
+            Obj.Name.Visible = false
+            for _, Line in next, Obj.Skeleton do Line.Visible = false end
+        end
+    end
+end
+
+local function RebuildESPSelect()
+    if not ESPSelect then return end
+    if ESPSelectDropdown and ESPSelectDropdown.title and ESPSelectDropdown.title.Parent then
+        pcall(function() ESPSelectDropdown.title.Parent:Destroy() end)
+    end
+    ESPSelectDropdown = ESPSelect:dropdown({
+        name = "Only ESP",
+        def = Hcknhub.ESP.SelectedName or "All",
+        max = 10,
+        options = CurrentESPOptions(),
+        callback = function(Name)
+            Hcknhub.ESP.SelectedName = Name
+            ClearESPExcept(Name)
+        end,
+    })
+end
+
+RebuildESPSelect()
+ESPLastSig = table.concat(CurrentESPOptions(), "\n")
+
+task.spawn(function()
+    while task.wait(1.5) do
+        if ESPSelect then
+            local Options = CurrentESPOptions()
+            local Sig = table.concat(Options, "\n")
+            if Sig ~= ESPLastSig then
+                ESPLastSig = Sig
+                RebuildESPSelect()
+            end
+            local Chosen = Hcknhub.ESP.SelectedName
+            if Chosen and Chosen ~= "All" and not Players:FindFirstChild(Chosen) then
+                Hcknhub.ESP.SelectedName = "All"
+            end
+        end
+    end
+end)
+
+-- Movement UI
+local function keyEnumFromName(Name)
+    local Ok, Key = pcall(function() return Enum.KeyCode[Name] end)
+    if Ok and Key then return Key end
+end
+
+if MoveSection then
+    MoveSection:toggle({name = "WalkSpeed", def = false, callback = function(b)
+        Hcknhub.Movement.Enabled = b
+        if b then
+            local hum = getHum()
+            if hum then OriginalWalkSpeed = hum.WalkSpeed end
+            if not Hcknhub.Movement.UseKeybind then WalkSpeedActive = true end
+        else
+            WalkSpeedActive = false
+            restoreWalk()
+        end
+    end})
+    MoveSection:slider({name = "Speed", def = 60, max = 500, min = 16, rounding = true, callback = function(v) Hcknhub.Movement.Speed = v end})
+    MoveSection:dropdown({name = "Mode", def = "Humanoid", max = 2, options = {"Humanoid", "CFrame"}, callback = function(m)
+        Hcknhub.Movement.Mode = m
+        if not isMoveActive() then restoreWalk() end
+    end})
+
+    MoveKeySection:toggle({name = "Use Keybind", def = true, callback = function(b)
+        Hcknhub.Movement.UseKeybind = b
+        if b then
+            WalkSpeedActive = false
+            restoreWalk()
+        else
+            WalkSpeedActive = true
+        end
+    end})
+    MoveKeySection:toggle({name = "Bind Key", def = false, callback = function(b) Hcknhub.Movement.BindMode = b end})
+    MoveKeySection:dropdown({name = "Key", def = "LeftControl", max = 14, options = {
+        "LeftControl", "RightControl", "LeftAlt", "LeftShift", "RightShift",
+        "Q", "E", "Z", "X", "C", "V", "F", "G", "H"
+    }, callback = function(k) Hcknhub.Movement.Keybind = k end})
+end
+
+function Notify(Text)
+    pcall(function()
+        game.StarterGui:SetCore("SendNotification", {
+            Title = "Hcknhub", Text = Text, Duration = Hcknhub.Both.Duration,
+        })
+    end)
+end
+
+-- ============================================================
+-- LOGIC (all spawned + guarded)
+-- ============================================================
+
+-- movement keybind
+UIS.InputBegan:Connect(function(Input, Processed)
+    if UIS:GetFocusedTextBox() then return end
+    if Input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+
+    if Hcknhub.Movement.BindMode then
+        Hcknhub.Movement.BindMode = false
+        Hcknhub.Movement.Keybind = Input.KeyCode.Name
+        Notify("WalkSpeed key bound to " .. Input.KeyCode.Name)
+        return
+    end
+
+    if not Hcknhub.Movement.UseKeybind or not Hcknhub.Movement.Enabled then return end
+    local Wanted = keyEnumFromName(Hcknhub.Movement.Keybind)
+    if not Wanted or Input.KeyCode ~= Wanted then return end
+
+    WalkSpeedActive = not WalkSpeedActive
+    if WalkSpeedActive then
+        local hum = getHum()
+        if hum and hum.WalkSpeed > 0 then OriginalWalkSpeed = hum.WalkSpeed end
+        Notify("WalkSpeed ON (" .. tostring(Hcknhub.Movement.Speed) .. ")")
+    else
+        restoreWalk()
+        Notify("WalkSpeed OFF")
+    end
+end)
+
+-- left mouse held tracking
+-- tool:Activate generates no input events, so these stay purely physical:
+-- held = firing, released = stop. Nothing else can flip them.
+local function setLmb(Down)
+    LmbHeld = Down
+    RapidAccumulator = 0
+end
+
+UIS.InputBegan:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseButton1 then setLmb(true) end
+end)
+UIS.InputEnded:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseButton1 then setLmb(false) end
+end)
+
+-- main apply loop
+RunService.RenderStepped:Connect(function(Delta)
+    pcall(applyMovement, Delta)
+end)
+
+-- re-apply right before physics, after the game's own writes
+if RunService.PreSimulation then
+    RunService.PreSimulation:Connect(function()
+        if not isMoveActive() or Hcknhub.Movement.Mode ~= "Humanoid" then return end
+        local hum = getHum()
+        if hum and hum.WalkSpeed ~= Hcknhub.Movement.Speed then
+            hum.WalkSpeed = Hcknhub.Movement.Speed
+        end
+    end)
+else
+    RunService.Stepped:Connect(function()
+        if not isMoveActive() or Hcknhub.Movement.Mode ~= "Humanoid" then return end
+        local hum = getHum()
+        if hum and hum.WalkSpeed ~= Hcknhub.Movement.Speed then
+            hum.WalkSpeed = Hcknhub.Movement.Speed
+        end
+    end)
+end
+
+-- hard re-lock whenever the game overwrites WalkSpeed
+task.spawn(function()
+    local function hookChar(char)
+        local hum = char:WaitForChild("Humanoid", 10)
+        if not hum then return end
+        OriginalWalkSpeed = hum.WalkSpeed
+        hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+            if not Relock then return end
+            if not isMoveActive() or Hcknhub.Movement.Mode ~= "Humanoid" then return end
+            if hum.WalkSpeed == Hcknhub.Movement.Speed then return end
+            Relock = false
+            hum.WalkSpeed = Hcknhub.Movement.Speed
+            Relock = true
+        end)
+    end
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    if char then hookChar(char) end
+    LocalPlayer.CharacterAdded:Connect(hookChar)
+end)
+
+local function ChanceOfHitting(Number)
+    Number = math.floor(Number)
+    local Chance = math.floor(Random.new():NextNumber(0, 1) * 100) / 100
+    return Chance <= Number / 100
+end
+
+local function ClosestPartToCursor(Target)
+    local closestPart, shortestDistance = nil, 9e9
+    for _, v in next, Target:GetChildren() do
+        if v:IsA("Part") or v:IsA("MeshPart") then
+            local W = Workspace.CurrentCamera:WorldToScreenPoint(v.Position)
+            local D = (Vector2.new(W.X, W.Y) - FOVCenter()).Magnitude
+            if D < shortestDistance then shortestDistance, closestPart = D, v end
+        end
+    end
+    return closestPart
+end
+
+local function Hojiownsu()
+    local target, distance = nil, 9e9
+    if not ChanceOfHitting(Hcknhub.Silent.Hitchance) then return nil end
+
+    for _, player in next, Players:GetPlayers() do
+        if player ~= LocalPlayer then
+            local char = player.Character
+            if char then
+                local part = char:FindFirstChild(Hcknhub.Silent.Part)
+                local hum  = char:FindFirstChild("Humanoid")
+                if part and hum then
+                    local head = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Head")
+                    local castingFrom = CFrame.new(Workspace.CurrentCamera.CFrame.Position, part.Position) * CFrame.new(0, 0, -4)
+                    local ray = Ray.new(castingFrom.Position, castingFrom.LookVector * 9000)
+                    local hitPart, hitPos = Workspace:FindPartOnRayWithIgnoreList(ray, {head})
+                    if hitPos and (part.Position - hitPos).Magnitude < 4 then
+                        local screen, visible = Workspace.CurrentCamera:WorldToViewportPoint(part.Position)
+                        if visible then
+                            local real = (FOVCenter() - Vector2.new(screen.X, screen.Y)).Magnitude
+                            if real < distance and real < hojixv.Radius then
+                                distance, target = real, char
+                                local be = char:FindFirstChild("BodyEffects")
+                                local ko = be and be:FindFirstChild("K.O")
+                                if Hcknhub.Silent.KoCheck and ko and ko.Value then distance, target = nil, nil end
+                                if Hcknhub.Silent.GrabbedCheck and char:FindFirstChild("GRABBING_CONSTRAINT") then distance, target = nil, nil end
+                                if Hcknhub.Both.VisibleCheck and char.Head and char.Head.Transparency > 0.5 then distance, target = nil, nil end
+                                if Hcknhub.Both.CrewCheck and player:FindFirstChild("DataFolder") then
+                                    local a = player.DataFolder:FindFirstChild("Information")
+                                    local b = LocalPlayer.DataFolder:FindFirstChild("Information")
+                                    if a and b and a:FindFirstChild("Crew") and b:FindFirstChild("Crew")
+                                        and a.Crew.Value == b.Crew.Value then distance, target = nil, nil end
+                                end
+                                if Hcknhub.Both.FriendCheck and LocalPlayer:IsFriendsWith(player.UserId) then distance, target = nil, nil end
+                                if Hcknhub.Both.TeamCheck and player.Team == LocalPlayer.Team then distance, target = nil, nil end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return target
+end
+
+-- FOV distance from the circle centre, nil if off-screen or no character
+local function FOVDistance(Player)
+    local char = Player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+    local Pos = Workspace.CurrentCamera:WorldToViewportPoint(root.Position)
+    if Pos.Z <= 0 then return nil end
+    return (Vector2.new(Pos.X, Pos.Y) - FOVCenter()).Magnitude
+end
+
+local function ClosestPlayer()
+    local Nearest, shortest = nil, math.huge
+    for _, other in next, Players:GetPlayers() do
+        if other ~= LocalPlayer then
+            local Dist = FOVDistance(other)
+            if Dist then
+                if Hcknhub.Cam.UseCircleRadius and Dist > CamCircleFOV.Radius then
+                    continue
+                end
+                if Dist < shortest then
+                    Nearest, shortest = other, Dist
+                end
+            end
+        end
+    end
+    return Nearest
+end
+
+local function FindClosestPlayer()
+    local shortest, nearest = math.huge, nil
+    for _, other in next, Players:GetPlayers() do
+        if other ~= LocalPlayer and other.Character and other.Character:FindFirstChild("HumanoidRootPart") then
+            local pos = Workspace.CurrentCamera:WorldToViewportPoint(other.Character.HumanoidRootPart.Position)
+            local dist = (Vector2.new(pos.X, pos.Y) - FOVCenter()).Magnitude
+            if dist < shortest then shortest, nearest = dist, other end
+        end
+    end
+    return nearest
+end
+
+local function pointOnCircle(a)
+    return Vector3.new(Hcknhub.Target.StrafeRadius * math.cos(a), 0, Hcknhub.Target.StrafeRadius * math.sin(a))
+end
+
+Mouse.KeyDown:Connect(function(Key)
+    if Key == Hcknhub.Cam.Keybind and Hcknhub.Cam.Enabled then
+        if not CamKeybind then
+            local Manual = FindPlayerByName(Hcknhub.Cam.SelectedName)
+            if Manual then
+                if Manual.Character and Manual.Character:FindFirstChild(Hcknhub.Cam.Part) then
+                    MrChosenOne = Manual
+                    CamKeybind = true
+                    if Hcknhub.Both.Notifications then Notify("Locked Onto " .. Manual.DisplayName) end
+                elseif Hcknhub.Both.Notifications then
+                    Notify(Manual.Name .. " has no character")
+                end
+            else
+                MrChosenOne = ClosestPlayer()
+                if MrChosenOne then
+                    CamKeybind = true
+                    if Hcknhub.Both.Notifications then Notify("Locked Onto " .. MrChosenOne.DisplayName) end
+                elseif Hcknhub.Both.Notifications then
+                    Notify("Nobody in FOV")
+                end
+            end
+        else
+            CamKeybind = false
+            MrChosenOne = nil
+            if Hcknhub.Both.Notifications then Notify("No Longer Locked On") end
+        end
+    end
+    if Key == Hcknhub.Target.Keybind and Hcknhub.Target.Enabled then
+        if not TargetKeybind then
+            TargetKeybind = true
+            hojixvChosenPlayer = FindClosestPlayer()
+            if Hcknhub.Target.Notify and hojixvChosenPlayer then Notify("Locked Onto " .. hojixvChosenPlayer.DisplayName) end
+        else
+            TargetKeybind = false
+            if Hcknhub.Target.Notify then Notify("No Longer Locked On") end
+        end
+    end
+end)
+
+-- silent target acquisition
+task.spawn(function()
+    while true do
+        task.wait()
+        if Hcknhub.Silent.Enabled then
+            local Ok, Result = pcall(Hojiownsu)
+            hojixvz = Ok and Result or nil
+        else
+            hojixvz = nil
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait()
+        if Hcknhub.Silent.UseClosestPart and Hcknhub.Silent.Enabled and hojixvz and hojixvz[Hcknhub.Silent.Part] then
+            local Closest = ClosestPartToCursor(hojixvz)
+            if Closest then Hcknhub.Silent.Part = Closest.Name end
+        end
+    end
+end)
+
+-- cam lock
+task.spawn(function()
+    while true do
+        task.wait()
+        if CamKeybind then
+            local Manual = FindPlayerByName(Hcknhub.Cam.SelectedName)
+            if Manual then
+                -- manual pick: hold it regardless of FOV
+                if MrChosenOne ~= Manual and Manual.Character and Manual.Character:FindFirstChild(Hcknhub.Cam.Part) then
+                    MrChosenOne = Manual
+                end
+                if not Manual.Character or not Manual.Character:FindFirstChild(Hcknhub.Cam.Part) then
+                    MrChosenOne = nil
+                    CamKeybind = false
+                    if Hcknhub.Both.Notifications then Notify(Manual.Name .. " is unavailable") end
+                end
+            elseif Hcknhub.Cam.UseCircleRadius and MrChosenOne then
+                -- auto: drop target that leaves the circle, re-pick inside it
+                local Dist = FOVDistance(MrChosenOne)
+                if not Dist or Dist > CamCircleFOV.Radius then
+                    local Replacement = ClosestPlayer()
+                    if Replacement then
+                        MrChosenOne = Replacement
+                    else
+                        MrChosenOne = nil
+                        CamKeybind = false
+                        if Hcknhub.Both.Notifications then Notify("Target left FOV") end
+                    end
+                end
+            end
+
+            if CamKeybind and MrChosenOne and MrChosenOne.Parent and MrChosenOne.Character and MrChosenOne.Character:FindFirstChild(Hcknhub.Cam.Part) then
+                pcall(function()
+                    local Cam = Workspace.CurrentCamera
+                    local part = MrChosenOne.Character[Hcknhub.Cam.Part]
+                    local Opp = part.Position + part.Velocity * Hcknhub.Cam.Prediction
+                    local Mov = MrChosenOne.Character.Humanoid.MoveDirection
+                    if Hcknhub.Cam.Resolver then Opp = part.Position + (Mov * 16) * Hcknhub.Cam.ResolverTune end
+
+                    if Hcknhub.Cam.UseSmoothing then
+                        Cam.CFrame = Cam.CFrame:Lerp(CFrame.new(Cam.CFrame.Position, Opp), Hcknhub.Cam.SmoothingAmount, Hcknhub.Cam.EasingStyle, Hcknhub.Cam.EasingDirection)
+                    else
+                        Cam.CFrame = CFrame.new(Cam.CFrame.Position, Opp)
+                    end
+                    if Hcknhub.Cam.UseShake then
+                        local s = Hcknhub.Cam.ShakeValue
+                        local jitter = Vector3.new(math.random(-s,s), math.random(-s,s), math.random(-s,s)) * Hcknhub.Cam.ShakeMultiplyer
+                        Cam.CFrame = Cam.CFrame:Lerp(CFrame.new(Cam.CFrame.Position, Opp + jitter), Hcknhub.Cam.SmoothingAmount, Hcknhub.Cam.EasingStyle, Hcknhub.Cam.EasingDirection)
+                    end
+
+                    local function unlock()
+                        CamKeybind = false
+                        MrChosenOne = nil
+                        if Hcknhub.Both.Notifications then Notify("No Longer Attached") end
+                    end
+                    local be = MrChosenOne.Character:FindFirstChild("BodyEffects")
+                    local ko = be and be:FindFirstChild("K.O")
+                    local lbe = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("BodyEffects")
+                    local lko = lbe and lbe:FindFirstChild("K.O")
+                    if Hcknhub.Cam.UnlockOnTargetDeath and ko and ko.Value then unlock() end
+                    if Hcknhub.Cam.UnlockOnOwnDeath and lko and lko.Value then unlock() end
+                    if Hcknhub.Both.VisibleCheck and MrChosenOne.Character.Head and MrChosenOne.Character.Head.Transparency > 0.5 then unlock() end
+                    if Hcknhub.Both.CrewCheck and MrChosenOne:FindFirstChild("DataFolder") then
+                        local a = MrChosenOne.DataFolder:FindFirstChild("Information")
+                        local b = LocalPlayer.DataFolder:FindFirstChild("Information")
+                        if a and b and a:FindFirstChild("Crew") and b:FindFirstChild("Crew") and a.Crew.Value == b.Crew.Value then unlock() end
+                    end
+                    if Hcknhub.Both.FriendCheck and LocalPlayer:IsFriendsWith(MrChosenOne.UserId) then unlock() end
+                    if Hcknhub.Both.TeamCheck and MrChosenOne.Team == LocalPlayer.Team then unlock() end
+                end)
+            end
+        end
+    end
+end)
+
+-- ============================================================
+-- TRIGGERBOT
+-- ============================================================
+
+local function LockedTarget()
+    if TargetKeybind and hojixvChosenPlayer then return hojixvChosenPlayer end
+    if CamKeybind and MrChosenOne then return MrChosenOne end
+    return nil
+end
+
+local function TriggerReady()
+    if not Hcknhub.Trigger.Enabled then return nil end
+    if UIS:GetFocusedTextBox() then return nil end
+
+    local Target = LockedTarget()
+    if not Target then return nil end
+
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not char or not hum or hum.Health <= 0 then return nil end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+
+    local tchar = Target.Character
+    local thum = tchar and tchar:FindFirstChildOfClass("Humanoid")
+    if not tchar or not thum or thum.Health <= 0 then return nil end
+    local troot = tchar:FindFirstChild("HumanoidRootPart")
+    if not troot then return nil end
+
+    if (root.Position - troot.Position).Magnitude > Hcknhub.Trigger.Range then return nil end
+
+    local be = tchar:FindFirstChild("BodyEffects")
+    local ko = be and be:FindFirstChild("K.O")
+    if ko and ko.Value then return nil end
+
+    if Hcknhub.Both.VisibleCheck then
+        local head = tchar:FindFirstChild("Head")
+        if not head or head.Transparency > 0.5 then return nil end
+    end
+
+    return Target
+end
+
+local function FireOnce()
+    local char = LocalPlayer.Character
+    local tool = char and char:FindFirstChildOfClass("Tool")
+    if not tool then return end
+    pcall(function() tool:Activate() end)
+end
+
+RunService.RenderStepped:Connect(function(Delta)
+    -- rapid fire owns the trigger while LMB is held
+    if Hcknhub.Rapid.Enabled and LmbHeld then
+        FireAccumulator = 0
+        return
+    end
+    if not TriggerReady() then
+        FireAccumulator = 0
+        return
+    end
+
+    local Interval = 1 / math.clamp(Hcknhub.Trigger.CPS, 1, 100)
+    FireAccumulator = FireAccumulator + Delta
+
+    local Guard = 0
+    while FireAccumulator >= Interval and Guard < 12 do
+        FireAccumulator = FireAccumulator - Interval
+        FireOnce()
+        Guard = Guard + 1
+    end
+end)
+
+-- ============================================================
+-- RAPID FIRE
+-- ============================================================
+
+RunService.Heartbeat:Connect(function(Delta)
+    if not Hcknhub.Rapid.Enabled or not LmbHeld or UIS:GetFocusedTextBox() then
+        RapidAccumulator = 0
+        return
+    end
+
+    local Interval = 1 / math.clamp(Hcknhub.Rapid.CPS, 1, 300)
+    RapidAccumulator = math.min(RapidAccumulator + Delta, Interval * 24)
+
+    local Guard = 0
+    while RapidAccumulator >= Interval and Guard < 24 do
+        RapidAccumulator = RapidAccumulator - Interval
+        FireOnce()
+        Guard = Guard + 1
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+        local char = LocalPlayer.Character
+        if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+        if TargetKeybind and Hcknhub.Target.TargetStrafe and hojixvChosenPlayer and hojixvChosenPlayer.Character then
+            local be = hojixvChosenPlayer.Character:FindFirstChild("BodyEffects")
+            local ko = be and be:FindFirstChild("K.O")
+            if not (ko and ko.Value) then
+                local pos = hojixvChosenPlayer.Character.HumanoidRootPart.Position + pointOnCircle(angle) + Vector3.new(0, Hcknhub.Target.StrafeHeight, 0)
+                char.HumanoidRootPart.CFrame = CFrame.new(pos)
+                angle = angle + math.rad(Hcknhub.Target.StrafeSpeed)
+            end
+        end
+    end)
+end)
+
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+        local char = LocalPlayer.Character
+        if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+        local hum = char.Humanoid
+        if TargetKeybind and Hcknhub.Target.LookAt and hojixvChosenPlayer and hojixvChosenPlayer.Character then
+            char.HumanoidRootPart.CFrame = CFrame.new(char.HumanoidRootPart.CFrame.Position,
+                Vector3.new(hojixvChosenPlayer.Character.HumanoidRootPart.CFrame.X,
+                            char.HumanoidRootPart.CFrame.Position.Y,
+                            hojixvChosenPlayer.Character.HumanoidRootPart.CFrame.Z))
+            hum.AutoRotate = false
+        else
+            hum.AutoRotate = true
+        end
+        if TargetKeybind and Hcknhub.Target.Spectate and hojixvChosenPlayer and hojixvChosenPlayer.Character then
+            Workspace.CurrentCamera.CameraSubject = hojixvChosenPlayer.Character.Humanoid
+        else
+            Workspace.CurrentCamera.CameraSubject = hum
+        end
+    end)
+end)
+
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+        if Hcknhub.Target.Drawings.Tracer and TargetKeybind and hojixvChosenPlayer and hojixvChosenPlayer.Character
+            and hojixvChosenPlayer.Character:FindFirstChild(Hcknhub.Target.Part) then
+            local part = hojixvChosenPlayer.Character[Hcknhub.Target.Part]
+            local v = Workspace.CurrentCamera:WorldToViewportPoint(part.Position + part.Velocity * Hcknhub.Target.Prediction)
+            Tracer.Color = Hcknhub.Target.Drawings.Color
+            Tracer.Transparency = Hcknhub.Target.Drawings.Transparency
+            Tracer.Thickness = Hcknhub.Target.Drawings.Thickness
+            Tracer.From = FOVCenter()
+            Tracer.To = Vector2.new(v.X, v.Y)
+            Tracer.Visible = true
+        else
+            Tracer.Visible = false
+        end
+    end)
+end)
+
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+        local char = LocalPlayer.Character
+        if cframespeedtoggle and char and char:FindFirstChild("HumanoidRootPart") then
+            char.HumanoidRootPart.CFrame = char.HumanoidRootPart.CFrame + char.Humanoid.MoveDirection * speedvalue / 2.5
+        end
+    end)
+end)
+
+-- namecall hook (target aim)
+if type(getrawmetatable) == "function" and type(newcclosure) == "function" then
+    local mt = getrawmetatable(game)
+    if setreadonly then setreadonly(mt, false) end
+    local oldNamecall = mt.__namecall
+    mt.__namecall = newcclosure(function(...)
+        local args = {...}
+        if TargetKeybind and getnamecallmethod() == "FireServer" and args[2] == "UpdateMousePos"
+            and hojixvChosenPlayer and hojixvChosenPlayer.Character and hojixvChosenPlayer.Character:FindFirstChild(Hcknhub.Target.Part) then
+            if Hcknhub.Target.Resolver then
+                args[3] = hojixvChosenPlayer.Character[Hcknhub.Target.Part].Position + hojixvChosenPlayer.Character.Humanoid.MoveDirection * Hcknhub.Target.ResolverTune
+            else
+                args[3] = hojixvChosenPlayer.Character[Hcknhub.Target.Part].Position + hojixvChosenPlayer.Character[Hcknhub.Target.Part].Velocity * Hcknhub.Target.Prediction
+            end
+            return oldNamecall(unpack(args))
+        end
+        return oldNamecall(...)
+    end)
+else
+    warn("[Hcknhub] getrawmetatable/newcclosure missing — target aim hook skipped")
+end
+
+-- index hook (silent aim)
+if type(hookmetamethod) == "function" then
+    local OldIndex
+    OldIndex = hookmetamethod(game, "__index", function(self, Index)
+        if not checkcaller() and self == Mouse and Index == "Hit" and Hcknhub.Silent.Enabled
+            and hojixvz and hojixvz[Hcknhub.Silent.Part] then
+            local part = hojixvz[Hcknhub.Silent.Part]
+            local Velocity = hojixvz.HumanoidRootPart.AssemblyLinearVelocity
+            local Mov = hojixvz.Humanoid.MoveDirection
+            local DETECTED = false
+            if Hcknhub.Silent.Resolver then
+                local m1, m2 = Velocity.Magnitude, Mov.Magnitude
+                if m1 > 84 or (m1 < 1 and m2 > 0.01) or (m1 > 5 and m2 < 0.01) then DETECTED = true end
+            end
+            local Formula
+            if DETECTED then
+                Formula = part.CFrame + (Mov * 16) * Hcknhub.Silent.ResolverTune
+            else
+                Formula = part.CFrame + Vector3.new(Velocity.X, Velocity.Y * 0.5, Velocity.Z) * Hcknhub.Silent.Prediction
+            end
+            return Formula
+        end
+        return OldIndex(self, Index)
+    end)
+end
+
+-- air part / anti-ground
+task.spawn(function()
+    local function hookChar(char)
+        local hum = char:WaitForChild("Humanoid", 10)
+        if not hum then return end
+        hum.StateChanged:Connect(function(_, new)
+            if Hcknhub.Silent.UseAirPart and new == Enum.HumanoidStateType.Freefall then
+                Hcknhub.Silent.Part = Hcknhub.Silent.AirPart
+            end
+        end)
+    end
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    if char then hookChar(char) end
+    LocalPlayer.CharacterAdded:Connect(hookChar)
+end)
+
+task.spawn(function()
+    while true do
+        task.wait()
+        if Hcknhub.Silent.AntiGroundShots and hojixvz and hojixvz[Hcknhub.Silent.Part] then
+            pcall(function()
+                local T = hojixvz[Hcknhub.Silent.Part]
+                if T.Velocity.Y < Hcknhub.Silent.AntiGroundActivation then
+                    T.Velocity = Vector3.new(T.Velocity.X, T.Velocity.Y / Hcknhub.Silent.AntiGroundValue, T.Velocity.Z)
+                    T.AssemblyLinearVelocity = T.Velocity
+                end
+            end)
+        end
+    end
+end)
+
+-- script strip
+local function StripScripts(char)
+    for _, v in next, char:GetChildren() do
+        if v:IsA("Script") and v.Name ~= "Health" and v.Name ~= "Sound" and v:FindFirstChild("LocalScript") then
+            v:Destroy()
+        end
+    end
+end
+
+task.spawn(function()
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    if char then StripScripts(char) end
+    LocalPlayer.CharacterAdded:Connect(function(c)
+        task.wait(0.1)
+        StripScripts(c)
+        c.ChildAdded:Connect(function(child)
+            if child:IsA("Script") then
+                task.wait(0.1)
+                local ls = child:FindFirstChild("LocalScript")
+                if ls then pcall(function() ls:FireServer() end) end
+            end
+        end)
+    end)
+end)
+
+-- ============================================================
+-- ESP
+-- ============================================================
+
+local ESPJoints = {
+    {{"Head"}, {"UpperTorso", "Torso"}},
+    {{"UpperTorso", "Torso"}, {"LowerTorso", "Torso"}},
+    {{"UpperTorso", "Torso"}, {"LeftUpperArm", "Left Arm"}},
+    {{"LeftUpperArm", "Left Arm"}, {"LeftLowerArm", "Left Arm"}},
+    {{"LeftLowerArm", "Left Arm"}, {"LeftHand", "Left Arm"}},
+    {{"UpperTorso", "Torso"}, {"RightUpperArm", "Right Arm"}},
+    {{"RightUpperArm", "Right Arm"}, {"RightLowerArm", "Right Arm"}},
+    {{"RightLowerArm", "Right Arm"}, {"RightHand", "Right Arm"}},
+    {{"LowerTorso", "Torso"}, {"LeftUpperLeg", "Left Leg"}},
+    {{"LeftUpperLeg", "Left Leg"}, {"LeftLowerLeg", "Left Leg"}},
+    {{"LeftLowerLeg", "Left Leg"}, {"LeftFoot", "Left Leg"}},
+    {{"LowerTorso", "Torso"}, {"RightUpperLeg", "Right Leg"}},
+    {{"RightUpperLeg", "Right Leg"}, {"RightLowerLeg", "Right Leg"}},
+    {{"RightLowerLeg", "Right Leg"}, {"RightFoot", "Right Leg"}},
+}
+
+local function ResolvePart(Character, Names)
+    for _, Name in next, Names do
+        local Part = Character:FindFirstChild(Name, true)
+        if Part and Part:IsA("BasePart") and Part.Transparency < 1 then return Part end
+    end
+end
+
+local function CreateESP(Player)
+    local Obj = { Box = Drawing.new("Square"), Name = Drawing.new("Text"), Skeleton = {} }
+    Obj.Box.Filled = false
+    Obj.Box.Visible = false
+    Obj.Name.Center = true
+    Obj.Name.Outline = true
+    Obj.Name.OutlineColor = Color3.fromRGB(0,0,0)
+    Obj.Name.Visible = false
+    for i = 1, #ESPJoints do
+        local Line = Drawing.new("Line")
+        Line.Visible = false
+        Obj.Skeleton[i] = Line
+    end
+    ESPObjects[Player] = Obj
+    ApplyESPStyle(Obj)
+    return Obj
+end
+
+local function RemoveESP(Player)
+    local Obj = ESPObjects[Player]
+    if not Obj then return end
+    Obj.Box:Remove()
+    Obj.Name:Remove()
+    for _, Line in next, Obj.Skeleton do Line:Remove() end
+    ESPObjects[Player] = nil
+end
+
+Players.PlayerRemoving:Connect(RemoveESP)
+
+local function GetBoundingBox(Character, Cam)
+    local MinX, MinY, MaxX, MaxY = math.huge, math.huge, -math.huge, -math.huge
+    local Found = false
+    for _, Part in next, Character:GetDescendants() do
+        if Part:IsA("BasePart") and Part.Transparency < 1 and not (Part.Parent and Part.Parent:IsA("Accessory")) then
+            local Pos, On = Cam:WorldToViewportPoint(Part.Position)
+            if On and Pos.Z > 0 then
+                Found = true
+                if Pos.X < MinX then MinX = Pos.X end
+                if Pos.Y < MinY then MinY = Pos.Y end
+                if Pos.X > MaxX then MaxX = Pos.X end
+                if Pos.Y > MaxY then MaxY = Pos.Y end
+            end
+        end
+    end
+    if not Found then return end
+    return MinX, MinY, MaxX, MaxY
+end
+
+local RenderStep = RunService.RenderStepped or RunService.Heartbeat
+RenderStep:Connect(function()
+    if not Hcknhub.ESP.Enabled then
+        for _, Obj in next, ESPObjects do
+            Obj.Box.Visible = false; Obj.Name.Visible = false
+            for _, Line in next, Obj.Skeleton do Line.Visible = false end
+        end
+        return
+    end
+    pcall(function()
+        local Cam = Workspace.CurrentCamera
+        local Origin = Cam.CFrame.Position
+        local Chosen = Hcknhub.ESP.SelectedName
+        for _, Player in next, Players:GetPlayers() do
+            local Obj = ESPObjects[Player]
+            local Character = Player.Character
+            local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+            local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+            local IsChosen = (not Chosen) or Chosen == "All" or Chosen == Player.Name
+
+            if Player == LocalPlayer or not IsChosen or not Character or not Root or not Humanoid
+                or Humanoid.Health <= 0 or (Root.Position - Origin).Magnitude > Hcknhub.ESP.MaxDistance then
+                if Obj then
+                    Obj.Box.Visible = false; Obj.Name.Visible = false
+                    for _, Line in next, Obj.Skeleton do Line.Visible = false end
+                end
+            else
+                if not Obj then Obj = CreateESP(Player) end
+                local MinX, MinY, MaxX, MaxY = GetBoundingBox(Character, Cam)
+                if MinX then
+                    local W, H = MaxX - MinX, MaxY - MinY
+                    Obj.Box.Size = Vector2.new(W, H)
+                    Obj.Box.Position = Vector2.new(MinX, MinY)
+                    Obj.Box.Visible = Hcknhub.ESP.Box
+                    Obj.Name.Text = Player.Name
+                    Obj.Name.Position = Vector2.new(MinX + W / 2, MinY - Hcknhub.ESP.TextSize - 4)
+                    Obj.Name.Visible = Hcknhub.ESP.Name
+                else
+                    Obj.Box.Visible = false; Obj.Name.Visible = false
+                end
+                for i, Joint in next, ESPJoints do
+                    local Line = Obj.Skeleton[i]
+                    local From, To = ResolvePart(Character, Joint[1]), ResolvePart(Character, Joint[2])
+                    local FP, TP, FO, TO
+                    if From then FP, FO = Cam:WorldToViewportPoint(From.Position) end
+                    if To then TP, TO = Cam:WorldToViewportPoint(To.Position) end
+                    if Hcknhub.ESP.Skeleton and FP and TP and FO and TO and FP.Z > 0 and TP.Z > 0 then
+                        Line.From = Vector2.new(FP.X, FP.Y)
+                        Line.To = Vector2.new(TP.X, TP.Y)
+                        Line.Visible = true
+                    else
+                        Line.Visible = false
+                    end
+                end
+            end
+        end
+    end)
+end)
+
+-- camera connection bypass (yours, now guarded)
+pcall(function()
+    for _, con in next, getconnections(Workspace.CurrentCamera.Changed) do con:Disable() end
+    for _, con in next, getconnections(Workspace.CurrentCamera:GetPropertyChangedSignal("CFrame")) do con:Disable() end
+end)
+
+pcall(function()
+    for _, key in next, getgc(true) do
+        local function updateKey(instanceType)
+            local Ok, Val = pcall(function() return rawget(key, instanceType) end)
+            if Ok and type(Val) == "table" and Val[1] == "kick" then
+                key.tvk = { "kick", function() return Workspace:WaitForChild("") end }
+            end
+        end
+        updateKey("indexInstance")
+        updateKey("namecallInstance")
+    end
+end)
+
+task.delay(1, function() Notify("Hcknhub loaded") end)
